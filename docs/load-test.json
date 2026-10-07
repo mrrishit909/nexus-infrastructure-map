@@ -1,0 +1,37 @@
+{
+ "when": "2026-10-07, MacBook Pro (Apple silicon) shared with other builds; API as one Node 24 process on the host, Postgres 16 in Docker, client on the same machine",
+ "command": "RATE_LIMIT=1000000 node apps/api/src/main.ts & node tests/performance/load.ts http://127.0.0.1:8490 32 10",
+ "base": "http://127.0.0.1:8490",
+ "clients": 32,
+ "seconds": 10,
+ "phases": [
+  {
+   "name": "reads",
+   "requests": 23864,
+   "rps": 2386,
+   "p50": 10.9,
+   "p95": 17.5,
+   "p99": 28.6,
+   "errors": 0
+  },
+  {
+   "name": "path criticality",
+   "requests": 11147,
+   "rps": 1115,
+   "p50": 20.6,
+   "p95": 68.6,
+   "p99": 128.8,
+   "errors": 0
+  },
+  {
+   "name": "scenario runs",
+   "requests": 2020,
+   "rps": 202,
+   "p50": 33.7,
+   "p95": 78.8,
+   "p99": 118.2,
+   "errors": 0
+  }
+ ],
+ "note": "scenario runs = a full 48-hour cascade with capacity-aware and naive rerouting at every state, plus storing its events; 8 concurrent clients. Same-machine client and server; not a production-like test."
+}

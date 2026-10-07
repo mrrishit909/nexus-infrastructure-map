@@ -1,0 +1,25 @@
+{
+ "browser": "headless Chrome, ANGLE Metal (real GPU)",
+ "interactiveMs": 257,
+ "engineMs": 6,
+ "jsBytesTransferred": 1488720,
+ "fps": 60,
+ "frameP95Ms": 17.4,
+ "droppedFrames": 0,
+ "longTasks": 0,
+ "lcpMs": 88,
+ "inpMs": 32,
+ "cls": 0,
+ "contextLost": 0,
+ "sceneLoadMs": 237,
+ "shaderCompileMs": 3,
+ "render": {
+  "calls": 58,
+  "triangles": 27176,
+  "points": 3094,
+  "geometries": 58,
+  "textures": 2,
+  "programs": 7
+ },
+ "objects": 217
+}

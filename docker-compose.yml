@@ -1,0 +1,67 @@
+# Local stack: `docker compose up --build` (or `make dev`). Ports: web 8491, API 8490, Postgres 55490, mail sink UI 8492.
+name: nexus-infrastructure-map
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: nexus, POSTGRES_USER: nexus, POSTGRES_PASSWORD: owner-dev-only }
+    ports: ["127.0.0.1:55490:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexus -d nexus"], interval: 2s, retries: 30 }
+    volumes: [dbdata:/var/lib/postgresql/data]
+
+  generator:   # synthetic data generator: writes data/fixtures (network, analysis, provenance) into a shared volume
+    build: { context: ., dockerfile: infra/docker/node.Dockerfile }
+    command: ["node", "data/simulators/generate.ts"]
+    environment: { YEARS: "2000" }
+    volumes: [fixtures:/app/data/fixtures]
+
+  api:
+    build: { context: ., dockerfile: infra/docker/node.Dockerfile }
+    command: ["node", "apps/api/src/main.ts"]
+    environment:
+      MIGRATE_ON_START: "1"
+      OWNER_DATABASE_URL: postgresql://nexus:owner-dev-only@db:5432/nexus
+      DATABASE_URL: postgresql://nexus_app:app-dev-only@db:5432/nexus
+      MAIL_HOST: mail
+      MAIL_PORT: "1025"
+      CORS_ORIGINS: http://localhost:8491,http://127.0.0.1:8491
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
+    ports: ["127.0.0.1:8490:8490"]
+    volumes: [fixtures:/app/data/fixtures]
+    depends_on:
+      db: { condition: service_healthy }
+      generator: { condition: service_completed_successfully }
+      otel: { condition: service_started }
+      mail: { condition: service_started }
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8490/healthz"], interval: 3s, retries: 40, start_period: 10s }
+
+  web:         # the same static site as the public sandbox, built to talk to the API instead of bundled fixtures
+    build: { context: ., dockerfile: infra/docker/web.Dockerfile, args: { NEXT_PUBLIC_API_URL: "http://localhost:8490" } }
+    ports: ["127.0.0.1:8491:80"]
+    depends_on: { api: { condition: service_healthy } }
+
+  mail:        # local notification sink: scenario-run e-mails land here (UI on 8492)
+    image: axllent/mailpit:v1.21
+    ports: ["127.0.0.1:8492:8025"]
+
+  otel:        # OpenTelemetry collector: receives API traces over OTLP/HTTP and prints them (debug exporter)
+    image: otel/opentelemetry-collector:0.111.0
+    command: ["--config=/etc/otel.yaml"]
+    volumes: [./infra/otel/collector.yaml:/etc/otel.yaml:ro]
+
+  test:        # `docker compose run --rm test`: unit + API contract tests against a throwaway database
+    profiles: [test]
+    build: { context: ., dockerfile: infra/docker/node.Dockerfile }
+    command: ["sh", "-c", "YEARS=200 node data/simulators/generate.ts && npx vitest run"]
+    environment:
+      OWNER_DATABASE_URL: postgresql://nexus:owner-dev-only@testdb:5432/nexus
+      DATABASE_URL: postgresql://nexus_app:app-dev-only@testdb:5432/nexus
+    depends_on: { testdb: { condition: service_healthy } }
+
+  testdb:
+    profiles: [test]
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: nexus, POSTGRES_USER: nexus, POSTGRES_PASSWORD: owner-dev-only }
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexus -d nexus"], interval: 2s, retries: 30 }
+
+volumes: { dbdata: {}, fixtures: {} }
