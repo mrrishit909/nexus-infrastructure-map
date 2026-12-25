@@ -134,6 +134,8 @@ flowchart LR
 | Coverage | 99% of statements in domain + motion (threshold 85%). |
 | Playwright (8) | The section 17 walk with deep-link restore; reduced motion; keyboard only; engine crash → restart → identical replay; GPU context loss → list view → restore; tenant layer; performance; visual baselines. |
 
+The visual baselines are macOS renders, so `tests/e2e/visual.spec.ts` runs on macOS only and skips on Linux CI, where other system fonts and software WebGL change a few percent of the pixels. The frame-rate and load-time budgets in `tests/e2e/performance.spec.ts` depend on the hardware, so they are enforced on local macOS runs only; on CI the spec still runs and records them.
+
 ## Performance and observability
 
 - Browser (headless Chrome with Metal, i.e. a real GPU): **60 FPS**, p95 frame 17.1 ms, 0 dropped frames, with every layer and

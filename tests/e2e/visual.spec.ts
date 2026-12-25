@@ -5,6 +5,7 @@ import { ready, state } from "./helpers.ts";
 test.use({ reducedMotion: "reduce" }); // settled states; pulses and the criticality rhythm are still
 
 test("layers revealed, reroute after the cut, cascade at hour 14, report", async ({ page }) => {
+  test.skip(process.platform !== "darwin", "Baselines are macOS renders: Linux CI substitutes other system fonts and draws WebGL with software GL, so a few percent of the pixels differ. Run this spec locally on macOS.");
   await ready(page);
   await page.getByLabel("Introduction").evaluate((el) => el.querySelectorAll("[data-chapter]")[2].scrollIntoView());
   await expect.poll(async () => (await state(page)).view).toBe("intro2");
