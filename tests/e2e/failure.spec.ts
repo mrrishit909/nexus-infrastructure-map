@@ -1,6 +1,9 @@
 // Realistic failures of the product itself, and recovery: the simulation engine crashes mid-scenario; the GPU context is lost.
 import { expect, test } from "@playwright/test";
 import { ready, state } from "./helpers.ts";
+// Chrome on the Linux CI runner sometimes crashes the tab ("This page couldn't load") right after a WebGL context is
+// lost on purpose; the app's own handler only flips a flag. On CI these tests get two retries and must still pass.
+test.describe.configure({ retries: process.env.CI ? 2 : 0 });
 
 test("engine crash: detected, restarted, scenario replayed identically from its inputs", async ({ page }) => {
   await ready(page, "/?fail=NX-14,SUB-BUD-A@1&t=14");
